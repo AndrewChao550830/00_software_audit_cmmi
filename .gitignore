@@ -1,0 +1,36 @@
+# 本機測試輸出目錄
+local_test_output/
+*.log
+
+# VSCode 設定檔
+.vscode/
+.idea/
+
+# MacOS 系統檔
+.DS_Store
+
+# Windows 系統檔
+Thumbs.db
+
+# 壓縮封包
+*.zip
+*.tar.gz
+*.7z
+*.rar
+
+# 暫存文字檔
+*.tmp
+*.temp
+
+# 環境變數、機密檔案
+.env
+*.secret
+
+# Node 暫存（若後續加入前端）
+node_modules/
+
+# Python 快取
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
