@@ -12,11 +12,27 @@ CONFIG = {
     "AUDIT_SCOPE": "school_cashier收費系統原始碼與文件合規自評",
     "DRY_RUN": True,
     # ========= fcc-proxy 設定 =========
+    # 需包含完整位址與路徑；若只填 host[:port]，程式會自動補上 /v1/messages
     "MODEL_ENDPOINT": "http://127.0.0.1:8082/v1/messages",
-    "MODEL_NAME": "claude", # proxy內對應模型名，依你的proxy調整
-    "API_KEY": "freecc", # fcc-proxy 的 ANTHROPIC_AUTH_TOKEN
+    # 主model（實測可用；2026/09 上游NIM nemotron系列不穩，改用gemma系列）
+    "MODEL_NAME": "nvidia_nim/google/gemma-4-31b-it",
+    # 失敗自動跳接的備援model清單（依序嘗試；放空清單[]則只用MODEL_NAME不切換）
+    "MODEL_FALLBACKS": [
+        "nvidia_nim/google/gemma-3-12b-it",
+        "nvidia_nim/google/gemma-3-4b-it",
+        "nvidia_nim/nvidia/nemotron-3-super-120b-a12b"
+    ],
+    # 同一model連續失敗幾次後就切換到下一個備援model
+    "FAILS_BEFORE_SWITCH": 2,
+    # fcc-proxy 的 ANTHROPIC_AUTH_TOKEN（Anthropic-style API key）
+    "API_KEY": "freecc",
     "MAX_TOKENS": 8192,
-    "TIMEOUT": 300,
+    # 單次請求等待上限（秒）——上游NIM冷啟動/排隊時回應很慢，建議至少600秒
+    "TIMEOUT": 900,
+    # 呼叫失敗時的重試次數（不含第一次）——上游NIM偶發失敗，建議至少4次
+    "MAX_RETRIES": 8,
+    # 每次重試前的基本等待秒數（會隨失敗次數遞增：20, 30, 40...），給上游喘息恢復的時間
+    "RETRY_WAIT_SECONDS": 20,
     # 是否強制重新跑所有Skill（True=忽略快取，全部重跑；False=有快取就讀取，續跑）
     "FORCE_RERUN": False
 }
