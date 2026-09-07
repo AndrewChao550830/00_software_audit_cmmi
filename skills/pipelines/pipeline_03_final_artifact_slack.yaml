@@ -1,0 +1,253 @@
+# Harness AI Skill Pipeline - 最終版：Stage依賴 + Artifact打包 + Slack通知
+# File Path: skills/pipelines/pipeline_03_final_artifact_slack.yaml
+pipeline:
+  name: 跨框架合規稽核完整管線(8標準+彙整器)
+  identifier: cross_framework_audit_full_pipeline
+  description: >
+    循序執行8套合規稽核Skill，全部完成後執行Consolidator彙整，
+    自動打包報告Artifact，完成後推送Slack通知管理層
+  version: 1.0
+
+# 定義用到的全部Skill，相對路徑以本yaml檔(skills/pipelines/)為基準，使用../
+skills:
+  - name: cmmi_dev
+    specRef: ../audit_frameworks/skill_cmmi_v2_engineering_task_spec.md
+
+  - name: cmmi_svc
+    specRef: ../audit_frameworks/skill_cmmi_v2_task_spec.md
+
+  - name: iso27001
+    specRef: ../audit_frameworks/skill_iso27001_ism_management_spec.md
+
+  - name: owasp
+    specRef: ../audit_frameworks/skill_owasp_asvs_top10_audit_spec.md
+
+  - name: iso25010
+    specRef: ../audit_frameworks/skill_iso25010_quality_audit_spec.md
+
+  - name: iec62304
+    specRef: ../audit_frameworks/skill_iec62304_medical_sw_spec.md
+
+  - name: coso
+    specRef: ../audit_frameworks/skill_coso_internal_control_spec.md
+
+  - name: cobit
+    specRef: ../audit_frameworks/skill_cobit_it_governance_spec.md
+
+  - name: audit_consolidator
+    specRef: ../consolidator/skill_audit_consolidator_spec.md
+
+  # 選配輔助Skill
+  - name: code_renderer
+    specRef: ../auxiliary/skill_code_renderer.yaml
+  - name: dep_security
+    specRef: ../auxiliary/skill_dep_security.yaml
+  - name: code_standard
+    specRef: ../auxiliary/my-code-standard.yaml
+
+# 管線Stage定義，循序依賴執行8個稽核
+stages:
+  # Stage1：CMMI DEV 研發工程稽核
+  - stage:
+      name: CMMI_DEV_Audit
+      identifier: cmmi_dev_audit
+      steps:
+        - step:
+            name: Run CMMI DEV Audit Skill
+            skillRef: cmmi_dev
+            inputs:
+              evidence_path: ${{pipeline.vars.evidence_root_path}}
+              org_name: ${{pipeline.vars.org_name}}
+              audit_scope: ${{pipeline.vars.audit_scope}}
+              dry_run: ${{pipeline.vars.dry_run_mode}}
+            outputs:
+              output_artifact: cmmi_dev_result
+
+  # Stage2：CMMI SVC IT服務稽核
+  - stage:
+      name: CMMI_SVC_Audit
+      identifier: cmmi_svc_audit
+      dependsOn: cmmi_dev_audit
+      steps:
+        - step:
+            name: Run CMMI SVC Audit Skill
+            skillRef: cmmi_svc
+            inputs:
+              evidence_path: ${{pipeline.vars.evidence_root_path}}
+              org_name: ${{pipeline.vars.org_name}}
+              audit_scope: ${{pipeline.vars.audit_scope}}
+              dry_run: ${{pipeline.vars.dry_run_mode}}
+            outputs:
+              output_artifact: cmmi_svc_result
+
+  # Stage3：ISO27001資安管理稽核
+  - stage:
+      name: ISO27001_Audit
+      identifier: iso27001_audit
+      dependsOn: cmmi_svc_audit
+      steps:
+        - step:
+            name: Run ISO27001 Audit Skill
+            skillRef: iso27001
+            inputs:
+              evidence_path: ${{pipeline.vars.evidence_root_path}}
+              org_name: ${{pipeline.vars.org_name}}
+              audit_scope: ${{pipeline.vars.audit_scope}}
+              dry_run: ${{pipeline.vars.dry_run_mode}}
+            outputs:
+              output_artifact: iso27001_result
+
+  # Stage4：OWASP ASVS + Top10應用安全稽核
+  - stage:
+      name: OWASP_Audit
+      identifier: owasp_audit
+      dependsOn: iso27001_audit
+      steps:
+        - step:
+            name: Run OWASP ASVS+Top10 Audit Skill
+            skillRef: owasp
+            inputs:
+              evidence_path: ${{pipeline.vars.evidence_root_path}}
+              org_name: ${{pipeline.vars.org_name}}
+              audit_scope: ${{pipeline.vars.audit_scope}}
+              dry_run: ${{pipeline.vars.dry_run_mode}}
+            outputs:
+              output_artifact: owasp_result
+
+  # Stage5：ISO25010軟體品質稽核
+  - stage:
+      name: ISO25010_Audit
+      identifier: iso25010_audit
+      dependsOn: owasp_audit
+      steps:
+        - step:
+            name: Run ISO25010 Quality Audit Skill
+            skillRef: iso25010
+            inputs:
+              evidence_path: ${{pipeline.vars.evidence_root_path}}
+              org_name: ${{pipeline.vars.org_name}}
+              audit_scope: ${{pipeline.vars.audit_scope}}
+              dry_run: ${{pipeline.vars.dry_run_mode}}
+            outputs:
+              output_artifact: iso25010_result
+
+  # Stage6：IEC62304醫療軟體生命週期稽核
+  - stage:
+      name: IEC62304_Audit
+      identifier: iec62304_audit
+      dependsOn: iso25010_audit
+      steps:
+        - step:
+            name: Run IEC62304 Medical SW Audit Skill
+            skillRef: iec62304
+            inputs:
+              evidence_path: ${{pipeline.vars.evidence_root_path}}
+              org_name: ${{pipeline.vars.org_name}}
+              audit_scope: ${{pipeline.vars.audit_scope}}
+              dry_run: ${{pipeline.vars.dry_run_mode}}
+            outputs:
+              output_artifact: iec62304_result
+
+  # Stage7：COSO內控稽核
+  - stage:
+      name: COSO_InternalControl_Audit
+      identifier: coso_audit
+      dependsOn: iec62304_audit
+      steps:
+        - step:
+            name: Run COSO Internal Control Audit Skill
+            skillRef: coso
+            inputs:
+              evidence_path: ${{pipeline.vars.evidence_root_path}}
+              org_name: ${{pipeline.vars.org_name}}
+              audit_scope: ${{pipeline.vars.audit_scope}}
+              dry_run: ${{pipeline.vars.dry_run_mode}}
+            outputs:
+              output_artifact: coso_result
+
+  # Stage8：COBIT IT治理稽核
+  - stage:
+      name: COBIT_ITGovernance_Audit
+      identifier: cobit_audit
+      dependsOn: coso_audit
+      steps:
+        - step:
+            name: Run COBIT IT Governance Audit Skill
+            skillRef: cobit
+            inputs:
+              evidence_path: ${{pipeline.vars.evidence_root_path}}
+              org_name: ${{pipeline.vars.org_name}}
+              audit_scope: ${{pipeline.vars.audit_scope}}
+              dry_run: ${{pipeline.vars.dry_run_mode}}
+            outputs:
+              output_artifact: cobit_result
+
+  # Stage9：Consolidator 彙整全部8個稽核結果，產生總報告套件
+  - stage:
+      name: Consolidator_Merge_Report
+      identifier: consolidator_merge_report
+      dependsOn: cobit_audit
+      steps:
+        - step:
+            name: Run Audit Consolidator Skill
+            skillRef: audit_consolidator
+            inputs:
+              audit_results:
+                - ${{artifacts.cmmi_dev_result}}
+                - ${{artifacts.cmmi_svc_result}}
+                - ${{artifacts.iso27001_result}}
+                - ${{artifacts.owasp_result}}
+                - ${{artifacts.iso25010_result}}
+                - ${{artifacts.iec62304_result}}
+                - ${{artifacts.coso_result}}
+                - ${{artifacts.cobit_result}}
+              org_name: ${{pipeline.vars.org_name}}
+              audit_scope: ${{pipeline.vars.audit_scope}}
+              dry_run: ${{pipeline.vars.dry_run_mode}}
+            outputs:
+              output_artifact: consolidated_final_report
+
+  # Stage10：打包Artifact成品
+  - stage:
+      name: Package_Artifact
+      identifier: package_artifact
+      dependsOn: consolidator_merge_report
+      steps:
+        - step:
+            name: Package all report artifacts
+            type: artifact_pack
+            inputArtifact: ${{artifacts.consolidated_final_report}}
+            outputArchive: audit_report_package.zip
+
+  # Stage11：Slack通知
+  - stage:
+      name: Slack_Notify
+      identifier: slack_notify
+      dependsOn: package_artifact
+      steps:
+        - step:
+            name: Send Slack complete notification
+            type: slack_notification
+            settings:
+              webhook_url: ${{pipeline.secrets.slack_webhook}}
+              message: |
+                ✅【跨框架合規稽核完成】
+                組織：${{pipeline.vars.org_name}}
+                稽核範圍：${{pipeline.vars.audit_scope}}
+                DryRun模式：${{pipeline.vars.dry_run_mode}}
+                全套報告已打包完成，Artifact下載連結：${{artifacts.audit_report_package.zip.url}}
+
+# 管線全域變數，執行前可覆寫
+variables:
+  - name: evidence_root_path
+    value: ../../sample_evidence
+  - name: org_name
+    value: 揚沛投資控股
+  - name: audit_scope
+    value: 軟體研發與IT系統內部合規自評
+  - name: dry_run_mode
+    value: true
+
+# 機密參數（Slack Webhook，不要寫明文）
+secrets:
+  - name: slack_webhook
