@@ -1,0 +1,22 @@
+CONFIG = {
+    # 目標專案原始碼資料夾 (Windows請用r""原始字串避免反斜線問題)
+    "EVIDENCE_PATH": r"C:\Shares\Coding\Assets\01_bg_elementary_school",
+    # Skill 定義檔根目錄（你的00_software_audit_cmmi repo根目錄）
+    "SKILL_ROOT": r"C:\Shares\Coding\Assets\00_software_audit_cmmi\skills",
+    # 報告輸出目錄
+    "OUTPUT_ROOT": r"C:\Shares\Coding\Assets\00_software_audit_cmmi\local_test_output",
+    # 快取存放目錄
+    "CACHE_DIR": r"C:\Shares\Coding\Assets\00_software_audit_cmmi\local_test_output\cache",
+    # 組織名稱、稽核範圍
+    "ORG_NAME": "揚沛投資控股",
+    "AUDIT_SCOPE": "school_cashier收費系統原始碼與文件合規自評",
+    "DRY_RUN": True,
+    # ========= fcc-proxy 設定 =========
+    "MODEL_ENDPOINT": "http://127.0.0.1:8082/v1/messages",
+    "MODEL_NAME": "claude", # proxy內對應模型名，依你的proxy調整
+    "API_KEY": "freecc", # fcc-proxy 的 ANTHROPIC_AUTH_TOKEN
+    "MAX_TOKENS": 8192,
+    "TIMEOUT": 300,
+    # 是否強制重新跑所有Skill（True=忽略快取，全部重跑；False=有快取就讀取，續跑）
+    "FORCE_RERUN": False
+}
