@@ -15,7 +15,7 @@ from typing import List, Dict, Any
 # ===================== 【可機動調整參數區｜切換專案只改這一塊】 =====================
 CONFIG = {
     # 目標專案原始碼資料夾 (Windows請用r""原始字串避免反斜線問題)
-    "EVIDENCE_PATH": r"C:\Shares\Coding\Assets\01_bg_elementary_school",
+    "EVIDENCE_PATH": r"C:\Shares\Coding\Assets\12_stg_agentic",
     # Skill 定義檔根目錄（你的00_software_audit_cmmi repo根目錄）
     "SKILL_ROOT": r"C:\Shares\Coding\Assets\00_software_audit_cmmi\skills",
     # 報告輸出目錄
@@ -24,7 +24,7 @@ CONFIG = {
     "CACHE_DIR": r"C:\Shares\Coding\Assets\00_software_audit_cmmi\local_test_output\cache",
     # 組織名稱、稽核範圍
     "ORG_NAME": "揚沛投資控股",
-    "AUDIT_SCOPE": "school_cashier收費系統原始碼與文件合規自評",
+    "AUDIT_SCOPE": "投資策略分析管理系統原始碼與文件合規自評",
     "DRY_RUN": True,
     # ========= fcc-proxy 設定 =========
     # 需包含完整位址與路徑；若只填 host[:port]，程式會自動補上 /v1/messages
@@ -49,7 +49,9 @@ CONFIG = {
     # 每次重試前的基本等待秒數（會隨失敗次數遞增：20, 30, 40...），給上游喘息恢復的時間
     "RETRY_WAIT_SECONDS": 20,
     # 是否強制重新跑所有Skill（True=忽略快取，全部重跑；False=有快取就讀取，續跑）
-    "FORCE_RERUN": False,
+    "FORCE_RERUN": True,
+    # 管理改造方案 Skill 定義檔路徑
+    "MANAGEMENT_REMEDIATION_SPEC": "pipelines/generate-management-remediation.md",
     # ========= 證據截斷設定（防止超過模型上下文上限）=========
     # 每份證據檔最多放入prompt的字元數（超過會截斷並標記）
     "EVIDENCE_MAX_CHARS_PER_FILE": 3000,
@@ -237,6 +239,45 @@ def save_audit_cache(cache_dir: str, skill_name: str, payload: Dict):
     fp = get_cache_filepath(cache_dir, skill_name)
     with open(fp, "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, indent=2)
+
+def run_management_remediation(remediation_spec: str, consolidated_data: Dict, cfg: Dict, hash_is_valid: bool = False) -> str:
+    print("\n==== 啟動 Management Remediation 產生系統改造技術指南 ====")
+    cache_fp = Path(cfg["CACHE_DIR"]) / "_management_remediation_result.md"
+    if cache_fp.exists() and hash_is_valid and not cfg.get("FORCE_RERUN", False):
+        print("✅ 讀取 Management Remediation 快取")
+        return cache_fp.read_text(encoding="utf-8")
+
+    input_payload = {
+        "consolidated_report": consolidated_data,
+        "org_name": cfg["ORG_NAME"],
+        "audit_scope": cfg["AUDIT_SCOPE"],
+        "dry_run": cfg["DRY_RUN"]
+    }
+    user_msg = f"""
+【Management Remediation 輸入】
+{json.dumps(input_payload, ensure_ascii=False, indent=2)}
+請依照 generate-management-remediation Skill 規範，產出專業的管理對策報告。
+必須包含：
+1. Executive Summary
+2. Gap-to-Remediation Mapping Table (含 Technical Refactoring 欄位)
+3. 詳細技術實作與文件補充計畫 (Technical Implementation & Document Supplement Plan)
+4. 實施路徑圖 (Implementation Roadmap)
+
+請直接輸出 Markdown 內容。
+"""
+    report_text = fcc_proxy_run(remediation_spec, user_msg, cfg)
+
+    cache_fp.parent.mkdir(parents=True, exist_ok=True)
+    cache_fp.write_text(report_text, encoding="utf-8")
+
+    out_fp = Path(cfg["OUTPUT_ROOT"]) / "remediation_plan_management.md"
+    out_fp.parent.mkdir(parents=True, exist_ok=True)
+    out_fp.write_text(report_text, encoding="utf-8")
+
+    print(f"✅ 系統改造技術指南已生成：{out_fp.resolve()}")
+    return report_text
+
+
 
 
 def _parse_sse_messages(text: str) -> str:
@@ -493,6 +534,7 @@ def main():
     for sk in AUDIT_SKILLS:
         skill_specs[sk["name"]] = load_skill_spec(cfg["SKILL_ROOT"], sk["spec_file"])
     consolidator_spec = load_skill_spec(cfg["SKILL_ROOT"], CONSOLIDATOR_SPEC)
+    remediation_spec = load_skill_spec(cfg["SKILL_ROOT"], cfg["MANAGEMENT_REMEDIATION_SPEC"])
 
     print(f"掃描目標專案: {cfg['EVIDENCE_PATH']}")
     evidence = scan_project_files(cfg["EVIDENCE_PATH"])
@@ -509,6 +551,10 @@ def main():
     Path(cfg["OUTPUT_ROOT"]).mkdir(parents=True, exist_ok=True)
     with open(Path(cfg["OUTPUT_ROOT"]) / "consolidated_full.json", "w", encoding="utf-8") as f:
         json.dump(final_report, f, ensure_ascii=False, indent=2)
+
+    # --- 新增：生成最終的管理改造方案 (系統改造技術指南) ---
+    run_management_remediation(remediation_spec, final_report, cfg, hash_is_valid)
+
     print("\n🎉 整套稽核工作流執行完畢！")
 
 
